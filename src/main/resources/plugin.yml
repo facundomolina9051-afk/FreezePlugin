@@ -1,0 +1,14 @@
+name: FreezePlugin
+version: '1.0'
+main: com.ejemplo.freezeplugin.FreezePlugin
+api-version: '26.3'
+commands:
+  freeze:
+    description: Congela o descongela a un jugador
+    aliases: [ss]
+    usage: /freeze <jugador>
+    permission: freezeplugin.use
+permissions:
+  freezeplugin.use:
+    description: Permite congelar jugadores y recibir alertas de desconexion
+    default: op
