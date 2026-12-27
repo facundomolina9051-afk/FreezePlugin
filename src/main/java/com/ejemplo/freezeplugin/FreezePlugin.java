@@ -149,8 +149,7 @@ public class FreezePlugin extends JavaPlugin implements Listener {
             return true;
         }
 
-        String nombreObjetivo = Arrays.asList(args).get(0);
-        Player objetivo = Bukkit.getPlayer(nombreObjetivo);
+        Player objetivo = Bukkit.getPlayer(args[0]);
 
         if (objetivo == null) {
             sender.sendMessage(ChatColor.RED + "Ese jugador no está conectado.");
@@ -168,7 +167,12 @@ public class FreezePlugin extends JavaPlugin implements Listener {
             congelados.add(uuid);
             abrirMenuFreeze(objetivo);
             sender.sendMessage(ChatColor.AQUA + "Has congelado a " + ChatColor.YELLOW + objetivo.getName() + ChatColor.AQUA + ".");
-        } @EventHandler
+        }
+
+        return true;
+    }
+
+     @EventHandler
     public void alMoverse(PlayerMoveEvent event) {
         if (!congelados.contains(event.getPlayer().getUniqueId())) return;
         if (event.getTo() == null) return;
@@ -203,7 +207,8 @@ public class FreezePlugin extends JavaPlugin implements Listener {
 
     @EventHandler
     public void alClickInventario(InventoryClickEvent event) {
-        if (!(event.getWhoClicked() instanceof Player p)) return;
+        if (!(event.getWhoClicked() instanceof Player)) return;
+        Player p = (Player) event.getWhoClicked();
         if (!congelados.contains(p.getUniqueId())) return;
 
         event.setCancelled(true);
@@ -238,7 +243,8 @@ public class FreezePlugin extends JavaPlugin implements Listener {
 
     @EventHandler
     public void alCerrarInventario(InventoryCloseEvent event) {
-        if (!(event.getPlayer() instanceof Player p)) return;
+        if (!(event.getPlayer() instanceof Player)) return;
+        Player p = (Player) event.getPlayer();
         if (!congelados.contains(p.getUniqueId())) return;
 
         String tituloMenu = color(getConfig().getString("menu.titulo", "&8&l¿Admites el uso de hacks?"));
@@ -253,15 +259,21 @@ public class FreezePlugin extends JavaPlugin implements Listener {
 
     @EventHandler
     public void alRecibirDano(EntityDamageEvent event) {
-        if (event.getEntity() instanceof Player p && congelados.contains(p.getUniqueId())) {
-            event.setCancelled(true);
+        if (event.getEntity() instanceof Player) {
+            Player p = (Player) event.getEntity();
+            if (congelados.contains(p.getUniqueId())) {
+                event.setCancelled(true);
+            }
         }
     }
 
     @EventHandler
     public void alHacerDano(EntityDamageByEntityEvent event) {
-        if (event.getDamager() instanceof Player p && congelados.contains(p.getUniqueId())) {
-            event.setCancelled(true);
+        if (event.getDamager() instanceof Player) {
+            Player p = (Player) event.getDamager();
+            if (congelados.contains(p.getUniqueId())) {
+                event.setCancelled(true);
+            }
         }
     }
 
@@ -289,8 +301,3 @@ public class FreezePlugin extends JavaPlugin implements Listener {
         }
     }
 }
-
-        return true;
-    }
-
-    
