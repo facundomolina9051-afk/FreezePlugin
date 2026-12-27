@@ -2,6 +2,7 @@ package com.ejemplo.freezeplugin;
 
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
+import org.bukkit.Material;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -12,14 +13,20 @@ import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.plugin.java.JavaPlugin;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
@@ -29,6 +36,73 @@ public class FreezePlugin extends JavaPlugin implements Listener {
 
     private String color(String texto) {
         return ChatColor.translateAlternateColorCodes('&', texto);
+    }
+
+    private List<String> colorLista(List<String> lista) {
+        List<String> coloreada = new ArrayList<>();
+        for (String linea : lista) {
+            coloreada.add(color(linea));
+        }
+        return coloreada;
+    }
+
+    private ItemStack crearItem(Material material, String nombre, List<String> lore) {
+        ItemStack item = new ItemStack(material);
+        ItemMeta meta = item.getItemMeta();
+        if (meta != null) {
+            meta.setDisplayName(color(nombre));
+            if (lore != null && !lore.isEmpty()) {
+                meta.setLore(colorLista(lore));
+            }
+            item.setItemMeta(meta);
+        }
+        return item;
+    }
+
+    public void abrirMenuFreeze(Player jugador) {
+        String tituloMenu = color(getConfig().getString("menu.titulo", "&8&l¿Admites el uso de hacks?"));
+        Inventory inv = Bukkit.createInventory(null, 27, tituloMenu);
+
+        ItemStack relleno = crearItem(Material.GRAY_STAINED_GLASS_PANE, " ", null);
+        for (int i = 0; i < 27; i++) {
+            inv.setItem(i, relleno);
+        }
+
+        String nombreVerde = getConfig().getString("menu.admitir.nombre", "&a&l✔ ADMITIR HACKS");
+        List<String> loreVerde = getConfig().getStringList("menu.admitir.lore");
+        if (loreVerde.isEmpty()) {
+            loreVerde = Arrays.asList(
+                    "&7Haz clic aquí si aceptas tener",
+                    "&7modificaciones ilegales.",
+                    "",
+                    "&eAcción: &fSanción reducida"
+            );
+        }
+        inv.setItem(11, crearItem(Material.LIME_WOOL, nombreVerde, loreVerde));
+
+        String nombreRoja = getConfig().getString("menu.no_admitir.nombre", "&c&l✖ NO ADMITIR HACKS");
+        List<String> loreRoja = getConfig().getStringList("menu.no_admitir.lore");
+        if (loreRoja.isEmpty()) {
+            loreRoja = Arrays.asList(
+                    "&7Haz clic aquí si niegas el uso",
+                    "&7de hacks y pasarás a revisión (SS).",
+                    "",
+                    "&eAcción: &fSanción estándar / Revisión"
+            );
+        }
+        inv.setItem(15, crearItem(Material.RED_WOOL, nombreRoja, loreRoja));
+
+        jugador.openInventory(inv);
+    }
+
+    private void avisarStaff(String mensaje) {
+        String formateado = color(mensaje);
+        for (Player staff : Bukkit.getOnlinePlayers()) {
+            if (staff.hasPermission("freezeplugin.use")) {
+                staff.sendMessage(formateado);
+            }
+        }
+        getLogger().info(ChatColor.stripColor(formateado));
     }
 
     @Override
@@ -86,18 +160,15 @@ public class FreezePlugin extends JavaPlugin implements Listener {
         UUID uuid = objetivo.getUniqueId();
         if (congelados.contains(uuid)) {
             congelados.remove(uuid);
+            objetivo.closeInventory();
             objetivo.resetTitle();
             objetivo.sendMessage(ChatColor.GREEN + "¡Has sido descongelado! Ya puedes moverte.");
             sender.sendMessage(ChatColor.GREEN + "Has descongelado a " + ChatColor.YELLOW + objetivo.getName() + ChatColor.GREEN + ".");
         } else {
             congelados.add(uuid);
+            abrirMenuFreeze(objetivo);
             sender.sendMessage(ChatColor.AQUA + "Has congelado a " + ChatColor.YELLOW + objetivo.getName() + ChatColor.AQUA + ".");
-        }
-
-        return true;
-    }
-
-    @EventHandler
+        } @EventHandler
     public void alMoverse(PlayerMoveEvent event) {
         if (!congelados.contains(event.getPlayer().getUniqueId())) return;
         if (event.getTo() == null) return;
@@ -132,8 +203,51 @@ public class FreezePlugin extends JavaPlugin implements Listener {
 
     @EventHandler
     public void alClickInventario(InventoryClickEvent event) {
-        if (event.getWhoClicked() instanceof Player p && congelados.contains(p.getUniqueId())) {
-            event.setCancelled(true);
+        if (!(event.getWhoClicked() instanceof Player p)) return;
+        if (!congelados.contains(p.getUniqueId())) return;
+
+        event.setCancelled(true);
+
+        String tituloMenu = color(getConfig().getString("menu.titulo", "&8&l¿Admites el uso de hacks?"));
+        if (!event.getView().getTitle().equals(tituloMenu)) return;
+
+        int slot = event.getRawSlot();
+
+        if (slot == 11) {
+            congelados.remove(p.getUniqueId());
+            p.closeInventory();
+            p.resetTitle();
+            avisarStaff("&8[&bSS&8] &e" + p.getName() + " &aha admitido el uso de hacks.");
+
+            String cmdAdmitir = getConfig().getString("menu.admitir.comando", "tempban %player% 7d Admitir hacks -s");
+            if (!cmdAdmitir.isEmpty()) {
+                Bukkit.dispatchCommand(Bukkit.getConsoleSender(), cmdAdmitir.replace("%player%", p.getName()));
+            }
+        } else if (slot == 15) {
+            congelados.remove(p.getUniqueId());
+            p.closeInventory();
+            p.resetTitle();
+            avisarStaff("&8[&bSS&8] &e" + p.getName() + " &cno admite el uso de hacks.");
+
+            String cmdNoAdmitir = getConfig().getString("menu.no_admitir.comando", "ban %player% No admitir hacks -s");
+            if (!cmdNoAdmitir.isEmpty()) {
+                Bukkit.dispatchCommand(Bukkit.getConsoleSender(), cmdNoAdmitir.replace("%player%", p.getName()));
+            }
+        }
+    }
+
+    @EventHandler
+    public void alCerrarInventario(InventoryCloseEvent event) {
+        if (!(event.getPlayer() instanceof Player p)) return;
+        if (!congelados.contains(p.getUniqueId())) return;
+
+        String tituloMenu = color(getConfig().getString("menu.titulo", "&8&l¿Admites el uso de hacks?"));
+        if (event.getView().getTitle().equals(tituloMenu)) {
+            Bukkit.getScheduler().runTaskLater(this, () -> {
+                if (congelados.contains(p.getUniqueId()) && p.isOnline()) {
+                    abrirMenuFreeze(p);
+                }
+            }, 1L);
         }
     }
 
@@ -175,3 +289,8 @@ public class FreezePlugin extends JavaPlugin implements Listener {
         }
     }
 }
+
+        return true;
+    }
+
+    
