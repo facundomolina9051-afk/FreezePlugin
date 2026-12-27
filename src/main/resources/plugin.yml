@@ -8,6 +8,10 @@ commands:
     aliases: [ss]
     usage: /freeze <jugador>
     permission: freezeplugin.use
+  freezesancion:
+    description: Abre el menú de tiempos de sanción para un jugador
+    usage: /freezesancion <jugador> <admitio|noadmitio>
+    permission: freezeplugin.use
 permissions:
   freezeplugin.use:
     description: Permite congelar jugadores y recibir alertas de desconexion
